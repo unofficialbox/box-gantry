@@ -65,9 +65,9 @@ fn the_generated_go_sdk_is_conformant() {
             .find(|c| c.capability == cap)
             .unwrap_or_else(|| panic!("no {cap} check"))
     };
-    assert_eq!(by("managers").expected, 88);
-    assert_eq!(by("operations").expected, 381);
-    assert_eq!(by("operations").actual, 381, "one method per operation");
+    assert_eq!(by("managers").expected, 89);
+    assert_eq!(by("operations").expected, 383);
+    assert_eq!(by("operations").actual, 383, "one method per operation");
     assert_eq!(by("as-user").actual, 1, "Client.withAsUserHeader");
     assert_eq!(by("representations").expected, 1);
     assert_eq!(
@@ -93,10 +93,10 @@ fn the_generated_go_sdk_is_conformant() {
         6,
         "one not-modified variant each"
     );
-    assert_eq!(by("pagination").expected, 75);
+    assert_eq!(by("pagination").expected, 76);
     assert_eq!(
         by("pagination").actual,
-        75,
+        76,
         "one iterator per paged surface"
     );
     assert_eq!(by("event-stream").expected, 1);
@@ -140,10 +140,10 @@ fn the_generated_apex_sdk_is_conformant() {
             .unwrap_or_else(|| panic!("no {cap} check"))
     };
     // Same expected surface as Go — the contract is target-neutral.
-    assert_eq!(by("managers").expected, 88);
-    assert_eq!(by("managers").actual, 88, "one class per manager");
-    assert_eq!(by("operations").expected, 381);
-    assert_eq!(by("operations").actual, 381, "one method per operation");
+    assert_eq!(by("managers").expected, 89);
+    assert_eq!(by("managers").actual, 89, "one class per manager");
+    assert_eq!(by("operations").expected, 383);
+    assert_eq!(by("operations").actual, 383, "one method per operation");
     assert_eq!(by("as-user").actual, 1, "Client.withAsUserHeader");
     assert_eq!(by("representations").expected, 1);
     assert_eq!(
@@ -169,10 +169,10 @@ fn the_generated_apex_sdk_is_conformant() {
         6,
         "one not-modified variant each"
     );
-    assert_eq!(by("pagination").expected, 75);
+    assert_eq!(by("pagination").expected, 76);
     assert_eq!(
         by("pagination").actual,
-        75,
+        76,
         "one paged surface per operation"
     );
     assert_eq!(
@@ -227,10 +227,10 @@ fn the_generated_typescript_sdk_is_conformant() {
             .unwrap_or_else(|| panic!("no {cap} check"))
     };
     // Same expected surface as Go — the contract is target-neutral.
-    assert_eq!(by("managers").expected, 88);
-    assert_eq!(by("managers").actual, 88, "one class per manager");
-    assert_eq!(by("operations").expected, 381);
-    assert_eq!(by("operations").actual, 381, "one method per operation");
+    assert_eq!(by("managers").expected, 89);
+    assert_eq!(by("managers").actual, 89, "one class per manager");
+    assert_eq!(by("operations").expected, 383);
+    assert_eq!(by("operations").actual, 383, "one method per operation");
     assert_eq!(by("as-user").actual, 1, "Client.withAsUserHeader");
     assert_eq!(by("representations").expected, 1);
     assert_eq!(
@@ -256,14 +256,14 @@ fn the_generated_typescript_sdk_is_conformant() {
         6,
         "one not-modified variant each"
     );
-    assert_eq!(by("pagination").expected, 75);
+    assert_eq!(by("pagination").expected, 76);
     assert_eq!(
         by("pagination").actual,
-        75,
+        76,
         "one paginator per paged surface"
     );
     assert_eq!(by("auth-flows").actual, 4, "all four flows documented");
-    assert_eq!(by("manager-docs").actual, 88, "one doc page per manager");
+    assert_eq!(by("manager-docs").actual, 89, "one doc page per manager");
     assert_eq!(by("docs-guides").actual, 5, "index + 4 topic guides");
     assert_eq!(
         by("webhook-signatures").actual,

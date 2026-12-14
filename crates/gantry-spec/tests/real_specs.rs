@@ -36,7 +36,7 @@ fn the_full_real_spec_set_ingests() {
     assert_eq!(base.managers().len(), 73);
 
     assert_eq!(set.documents[1].operations.len(), 37);
-    assert_eq!(set.documents[2].operations.len(), 47);
+    assert_eq!(set.documents[2].operations.len(), 49);
 
     // Every operation everywhere is grouped and identified.
     for doc in &set.documents {
@@ -80,20 +80,21 @@ fn the_full_real_spec_set_ingests() {
     // and one-time passcodes on shared links: → 1017. The 2026-11-08 refresh adds
     // metadata-template filters to legal hold assignments: → 1018. The 2026-11-13
     // refresh adds BoxSign signer verification methods (two unions, their
-    // variants and type enums) and invite auto roll-in: → 1029.
-    assert_eq!(lowering.program.decls.len(), 1029);
+    // variants and type enums) and invite auto roll-in: → 1029. The 2026-12-14
+    // refresh adds the v2026.0 AI Sessions API (2 structs, 3 enums): → 1034.
+    assert_eq!(lowering.program.decls.len(), 1034);
     let stats = &lowering.stats;
     assert_eq!(
         (stats.structs, stats.unions, stats.discriminated_unions),
-        (692, 43, 31)
+        (694, 43, 31)
     );
-    assert_eq!((stats.enums, stats.aliases), (290, 4));
-    assert_eq!(stats.synthesized, 537);
+    assert_eq!((stats.enums, stats.aliases), (293, 4));
+    assert_eq!(stats.synthesized, 540);
     assert_eq!(stats.json_value_sites, 19);
 
     // Operations: every one lowered, with classified success shapes.
-    assert_eq!(lowering.program.operations.len(), 381);
-    assert_eq!(stats.operations, 381);
+    assert_eq!(lowering.program.operations.len(), 383);
+    assert_eq!(stats.operations, 383);
     assert_eq!(
         (
             stats.empty_responses,
@@ -101,7 +102,7 @@ fn the_full_real_spec_set_ingests() {
             stats.text_responses,
             stats.redirect_responses
         ),
-        (66, 4, 1, 0)
+        (67, 4, 1, 0)
     );
     // Nineteen `#variation` ids became structured variations (D-104).
     let variations = lowering
@@ -126,9 +127,9 @@ fn the_full_real_spec_set_ingests() {
     // reference bound, every type well-formed, identities unique.
     let analysis = gantry_sema::analyze(&lowering.program)
         .expect("the real program must pass semantic analysis");
-    assert_eq!(analysis.managers.len(), 88);
+    assert_eq!(analysis.managers.len(), 89);
     let indexed: usize = analysis.managers.values().map(Vec::len).sum();
-    assert_eq!(indexed, 381);
+    assert_eq!(indexed, 383);
 
     // Every declaration carries a reachability entry, and the split between
     // sole-owned (goes to a per-manager file, D-201), shared/orphaned (stays
@@ -148,8 +149,9 @@ fn the_full_real_spec_set_ingests() {
     // `CollaborationItem` now references `WebLinkMini`, adopting a former
     // orphan into the shared set. The 2026-10-28 refresh adds 127 decls: 117
     // sole-owned, 10 shared, no new orphans. The 2026-11-13 refresh adds 11: 8
-    // sole-owned, 3 shared, no new orphans.
-    assert_eq!((sole, orphan), (786, 36));
+    // sole-owned, 3 shared, no new orphans. The 2026-12-14 refresh (AI
+    // Sessions) adds 5, raising the sole-owned count by 4; no new orphans.
+    assert_eq!((sole, orphan), (790, 36));
 }
 
 /// Box's conditional reads (the "Ensure consistency" etag flow): exactly the
