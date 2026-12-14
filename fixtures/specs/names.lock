@@ -484,6 +484,8 @@
     "paths[\"/hubs\"].get.parameters[3].schema": "GetDirection"
   },
   "2026.0": {
+    "components.schemas.AiSession.properties.source": "AiSessionSource",
+    "components.schemas.AiSession.properties.type": "AiSessionType",
     "components.schemas.AutomateWorkflowAction.properties.action_type": "AutomateWorkflowActionActionType",
     "components.schemas.AutomateWorkflowAction.properties.type": "AutomateWorkflowActionType",
     "components.schemas.AutomateWorkflowReference.properties.type": "AutomateWorkflowReferenceType",
@@ -540,6 +542,7 @@
     "components.schemas.ShuttleSystem.properties.state": "ShuttleSystemState",
     "components.schemas.ShuttleSystemCreateRequest.properties.system_type": "ShuttleSystemCreateRequestSystemType",
     "components.schemas.User--Base.properties.type": "UserBaseType",
+    "paths[\"/ai_sessions\"].get.parameters[3].schema": "GetAiSessionsSort",
     "paths[\"/shuttle_path_entries\"].get.parameters[2].schema": "GetPathEntriesSide"
   }
 }

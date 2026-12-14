@@ -14,7 +14,7 @@
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "version": "2024.0",
-    "x-box-commit-hash": "d2ea9c9954"
+    "x-box-commit-hash": "e320dc26a7"
   },
   "servers": [
     {
@@ -2310,7 +2310,7 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "description": "An optional new name for the copied file.\n\nThere are some restrictions to the file name. Names containing\nnon-printable ASCII characters, forward and backward slashes\n(`/`, `\\`), and protected names like `.` and `..` are\nautomatically sanitized by removing the non-allowed\ncharacters.",
+                    "description": "An optional new name for the copied file.\n\nThere are some restrictions to the file name. Names containing\nnon-printable ASCII characters, forward and backward slashes\n(`/`, `\\`), and protected names like `.` and `..` are\nautomatically sanitized. For example, a forward slash is\nreplaced with an underscore (`_`).",
                     "type": "string",
                     "example": "FileCopy.txt",
                     "maxLength": 255
@@ -6232,7 +6232,7 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "description": "An optional new name for the copied folder.\n\nThere are some restrictions to the file name. Names containing\nnon-printable ASCII characters, forward and backward slashes\n(`/`, `\\`), as well as names with trailing spaces are\nprohibited.\n\nAdditionally, the names `.` and `..` are\nnot allowed either.",
+                    "description": "An optional new name for the copied folder.\n\nThere are some restrictions to the folder name. Forward and\nbackward slashes (`/`, `\\`) are automatically sanitized. For\nexample, a forward slash is replaced with an underscore (`_`).\n\nNames containing non-printable ASCII characters, as well as\nnames with trailing spaces, are prohibited. Additionally, the\nnames `.` and `..` are not allowed either.",
                     "type": "string",
                     "example": "New Folder",
                     "maxLength": 255,
@@ -10817,7 +10817,7 @@
             "example": 1000
           },
           {
-            "name": "deleted_user_ids",
+            "name": "deleter_user_ids",
             "in": "query",
             "description": "Limits the search results to items that were deleted by the given\nlist of users, defined as a list of comma separated user IDs.\n\nThe `trash_content` parameter needs to be set to `trashed_only`.\n\nIf searching in trash is not performed, an empty result set\nis returned. The items need to be owned or shared with\nthe currently authenticated user for them to show up in the search\nresults.\n\nIf the user does not have access to any files owned by\nany of the users, an empty result set is returned.\n\nData available from 2023-02-01 onwards.",
             "required": false,
@@ -15895,7 +15895,7 @@
       "post": {
         "operationId": "post_invites",
         "summary": "Create user invite",
-        "description": "Invites an existing external user to join an enterprise.\n\nThe user must already have a Box account and cannot be\npart of another enterprise. Once invited, the user receives\nan email and is prompted to accept the invitation in\nthe Box web application.\n\nIf `is_auto_roll_in_enabled` is set to `true`, the user does not have to\naccept the invitation and is added to the enterprise automatically after\n14 days. Only unmanaged users can be invited this way. An unmanaged user\nis a free user whose email domain matches one of the enterprise's\ndomains. Availability depends on the enterprise's plan.\n\nThis method requires the \"Manage An Enterprise\" scope enabled for\nthe application, which can be enabled within the developer console.",
+        "description": "Invites an existing external user to join an enterprise.\n\nThe user must already have a Box account and cannot be\npart of another enterprise. Once invited, the user receives\nan email and is prompted to accept the invitation in\nthe Box web application.\n\nIf `is_auto_roll_in_enabled` is set to `true`, the user does not have to\naccept the invitation and is added to the enterprise automatically after\n14 days. Only unmanaged users can be invited this way. An unmanaged user\nis a free user whose email domain matches one of the enterprise's\ndomains. Availability depends on the enterprise's plan.",
         "parameters": [
           {
             "name": "fields",
@@ -16139,7 +16139,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns a collection of group objects. If there are no groups, an\nempty collection will be returned.",
+            "description": "Returns a collection of group objects. The collection is empty\nif the enterprise has no groups or if the user doesn't have admin\npermissions, even if the user is a member of groups. To list a\nuser's groups, use\n[List user's groups](https://developer.box.com/reference/get-users-id-memberships).",
             "content": {
               "application/json": {
                 "schema": {
@@ -31490,7 +31490,7 @@
                     "type": "object",
                     "required": [
                       "url",
-                      "accessed",
+                      "access",
                       "effective_access",
                       "effective_permission",
                       "is_password_enabled",
@@ -31571,7 +31571,7 @@
                       "is_password_enabled": {
                         "description": "Defines if the shared link requires a password to access the item.",
                         "type": "boolean",
-                        "example": true,
+                        "example": false,
                         "nullable": false
                       },
                       "permissions": {
@@ -31661,7 +31661,7 @@
                             }
                           },
                           {
-                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. For links where OTP does not\napply (for example, shared links whose `access` is not `open`),\nthe object is returned with `mode` set to `none`."
+                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. The `mode` reflects the stored OTP\nsettings and isn't reset when the shared link's `access` or\n`effective_access` changes. For example, a link with `access` set\nto `company` can still return `mode` set to `allowlist`."
                           }
                         ],
                         "nullable": false
@@ -33297,7 +33297,7 @@
                 ]
               },
               "size": {
-                "description": "The folder size in bytes.\n\nBe careful parsing this integer as its\nvalue can get very large.",
+                "description": "The folder size in bytes.\n\nThis includes the files in the folder and its subfolders, along with\ntheir previous versions. Files in Trash are not included. After a file\nwith many versions is moved to Trash, the value can take several days\nto reflect the change.\n\nBe careful parsing this integer as its\nvalue can get very large.",
                 "type": "integer",
                 "format": "int64",
                 "example": 629644,
@@ -33414,7 +33414,7 @@
                     "type": "object",
                     "required": [
                       "url",
-                      "accessed",
+                      "access",
                       "effective_access",
                       "effective_permission",
                       "is_password_enabled",
@@ -33495,7 +33495,7 @@
                       "is_password_enabled": {
                         "description": "Defines if the shared link requires a password to access the item.",
                         "type": "boolean",
-                        "example": true,
+                        "example": false,
                         "nullable": false
                       },
                       "permissions": {
@@ -33585,7 +33585,7 @@
                             }
                           },
                           {
-                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. For links where OTP does not\napply (for example, shared links whose `access` is not `open`),\nthe object is returned with `mode` set to `none`."
+                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. The `mode` reflects the stored OTP\nsettings and isn't reset when the shared link's `access` or\n`effective_access` changes. For example, a link with `access` set\nto `company` can still return `mode` set to `allowlist`."
                           }
                         ],
                         "nullable": false
@@ -39134,13 +39134,13 @@
             "default": true
           },
           "email_subject": {
-            "description": "Subject of sign request email. This is cleaned by sign request. If this field is not passed, a default subject will be used.",
+            "description": "Subject of the signature request email. HTML tags are removed, but the text inside them is kept. If not set, a default subject is used.",
             "type": "string",
             "example": "Sign Request from Acme",
             "nullable": true
           },
           "email_message": {
-            "description": "Message to include in sign request email. The field is cleaned through sanitization of specific characters. However, some html tags are allowed. Links included in the message are also converted to hyperlinks in the email. The message may contain the following html tags including `a`, `abbr`, `acronym`, `b`, `blockquote`, `code`, `em`, `i`, `ul`, `li`, `ol`, and `strong`. Be aware that when the text to html ratio is too high, the email may end up in spam filters. Custom styles on these tags are not allowed. If this field is not passed, a default message will be used.",
+            "description": "Message to include in the signature request email. Box removes special characters and HTML tags except `a`, `abbr`, `b`, `blockquote`, `code`, `em`, `i`, `ul`, `li`, `ol`, and `strong`. Custom styles on allowed tags are removed. Box converts links in the message to hyperlinks. A high ratio of HTML to text can send the email to spam. If not set, a default message is used.",
             "type": "string",
             "example": "Hello! Please sign the document below",
             "nullable": true
@@ -39240,7 +39240,7 @@
                 "nullable": true
               },
               "signers": {
-                "description": "Array of signers for the signature request. 35 is the\nmax number of signers permitted.\n\n**Note**: It may happen that some signers belong to conflicting [segments](https://developer.box.com/reference/resources/shield-information-barrier-segment-member) (user groups).\nThis means that due to the security policies, users are assigned to segments to prevent exchanges or communication that could lead to ethical conflicts.\nIn such a case, an attempt to send the sign request will result in an error.\n\nRead more about [segments and ethical walls](https://support.box.com/hc/en-us/articles/9920431507603-Understanding-Information-Barriers#h_01GFVJEHQA06N7XEZ4GCZ9GFAQ).",
+                "description": "Array of signers for the signature request. 35 is the\nmax number of signers permitted.\n\n**Note**: It may happen that some signers belong to conflicting [segments](https://developer.box.com/reference/shield-information-barrier-segment-members-resources#shield-information-barrier-segment-member) (user groups).\nThis means that due to the security policies, users are assigned to segments to prevent exchanges or communication that could lead to ethical conflicts.\nIn such a case, an attempt to send the sign request will result in an error.\n\nRead more about [segments and ethical walls](https://support.box.com/hc/en-us/articles/9920431507603-Understanding-Information-Barriers#h_01GFVJEHQA06N7XEZ4GCZ9GFAQ).",
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/SignRequestCreateSigner"
@@ -39988,13 +39988,13 @@
                 "nullable": true
               },
               "email_subject": {
-                "description": "Subject of signature request email. This is cleaned by sign\nrequest. If this field is not passed, a default subject will be used.",
+                "description": "Subject of the signature request email. HTML tags are removed, but the\ntext inside them is kept. If not set, a default subject is used.",
                 "type": "string",
                 "example": "Sign Request from Acme",
                 "nullable": true
               },
               "email_message": {
-                "description": "Message to include in signature request email. The field\nis cleaned through sanitization of specific characters. However,\nsome html tags are allowed. Links included in the\nmessage are also converted to hyperlinks in the email. The\nmessage may contain the following html tags including `a`, `abbr`,\n`acronym`, `b`, `blockquote`, `code`, `em`, `i`, `ul`, `li`, `ol`, and\n`strong`. Be aware that when the text\nto html ratio is too high, the email\nmay end up in spam filters. Custom styles on\nthese tags are not allowed.\nIf this field is not passed, a default message will be used.",
+                "description": "Message to include in the signature request email. Box removes special\ncharacters and HTML tags except `a`, `abbr`, `b`,\n`blockquote`, `code`, `em`, `i`, `ul`, `li`, `ol`, and `strong`. Custom\nstyles on allowed tags are removed. Box converts links in the message to\nhyperlinks. A high ratio of HTML to text can send the email to spam. If\nnot set, a default message is used.",
                 "type": "string",
                 "example": "Hello! Please sign the document below",
                 "nullable": true
@@ -40050,7 +40050,7 @@
                 "example": true
               },
               "signers": {
-                "description": "Array of signers for the template.\n\n**Note**: It may happen that some signers specified in the template belong to conflicting [segments](https://developer.box.com/reference/resources/shield-information-barrier-segment-member) (user groups).\nThis means that due to the security policies, users are assigned to segments to prevent exchanges or communication that could lead to ethical conflicts.\nIn such a case, an attempt to send a sign request based on a template that lists signers in conflicting segments will result in an error.\n\nRead more about [segments and ethical walls](https://support.box.com/hc/en-us/articles/9920431507603-Understanding-Information-Barriers#h_01GFVJEHQA06N7XEZ4GCZ9GFAQ).",
+                "description": "Array of signers for the template.\n\n**Note**: It may happen that some signers specified in the template belong to conflicting [segments](https://developer.box.com/reference/shield-information-barrier-segment-members-resources#shield-information-barrier-segment-member) (user groups).\nThis means that due to the security policies, users are assigned to segments to prevent exchanges or communication that could lead to ethical conflicts.\nIn such a case, an attempt to send a sign request based on a template that lists signers in conflicting segments will result in an error.\n\nRead more about [segments and ethical walls](https://support.box.com/hc/en-us/articles/9920431507603-Understanding-Information-Barriers#h_01GFVJEHQA06N7XEZ4GCZ9GFAQ).",
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/TemplateSigner"
@@ -44311,7 +44311,7 @@
                     "type": "object",
                     "required": [
                       "url",
-                      "accessed",
+                      "access",
                       "effective_access",
                       "effective_permission",
                       "is_password_enabled",
@@ -44392,7 +44392,7 @@
                       "is_password_enabled": {
                         "description": "Defines if the shared link requires a password to access the item.",
                         "type": "boolean",
-                        "example": true,
+                        "example": false,
                         "nullable": false
                       },
                       "permissions": {
@@ -44482,7 +44482,7 @@
                             }
                           },
                           {
-                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. For links where OTP does not\napply (for example, shared links whose `access` is not `open`),\nthe object is returned with `mode` set to `none`."
+                            "description": "The one-time-passcode (OTP) settings for this shared link.\n\nThis field is always present. The `mode` reflects the stored OTP\nsettings and isn't reset when the shared link's `access` or\n`effective_access` changes. For example, a link with `access` set\nto `company` can still return `mode` set to `allowlist`."
                           }
                         ],
                         "nullable": false

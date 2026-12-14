@@ -57,19 +57,19 @@ fn generation_is_deterministic() {
         }
     }
     // Pagination iterators are synthesized for the paged operations
-    // (FR-7.3, TR-Go.4): 65 marker + 10 offset. Pinned so the count only
+    // (FR-7.3, TR-Go.4): 66 marker + 10 offset. Pinned so the count only
     // moves deliberately with the spec (VR-6 lineage). Option A: the exported
     // list method *is* the iterator (returns `iter.Seq2[*T, error]`), so count
     // that return type rather than a `Paginate` suffix. The events manager's
-    // `Stream` (Box's long-poll event stream) is an `iter.Seq2` too: 76.
+    // `Stream` (Box's long-poll event stream) is an `iter.Seq2` too: 77.
     let paginators: usize = once
         .iter()
         .filter(|f| f.path.starts_with("managers/"))
         .map(|f| f.content.matches(") iter.Seq2[*").count())
         .sum();
     assert_eq!(
-        paginators, 76,
-        "expected 75 pagination iterators + 1 event stream"
+        paginators, 77,
+        "expected 76 pagination iterators + 1 event stream"
     );
     let offset_iters: usize = once
         .iter()
