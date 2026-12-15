@@ -172,9 +172,27 @@ else
   HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 fi
 
+# This version's section of CHANGELOG.md, without its heading: the
+# hand-written part of the notes, where breaking changes and their upgrade
+# steps live. Empty when the version has no entry.
+changelog_section() {
+  awk -v heading="## $VERSION" '
+    $0 == heading { found = 1; next }
+    /^## / { found = 0 }
+    found && (started || NF) { started = 1; print }
+  ' "$REPO_ROOT/CHANGELOG.md"
+}
+
 build_notes() {
   echo "## box-open-sdk $VERSION"
   echo ""
+  local changes
+  changes="$(changelog_section)"
+  if [ -n "$changes" ]; then
+    printf '%s\n\n' "$changes"
+    echo "### All changes"
+    echo ""
+  fi
   if [ -n "$PREV_VERSION_SHA" ]; then
     echo "Changes in box-gantry since the previous release:"
     echo ""

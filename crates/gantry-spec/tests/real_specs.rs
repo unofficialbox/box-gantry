@@ -82,12 +82,13 @@ fn the_full_real_spec_set_ingests() {
     // metadata-template filters to legal hold assignments: → 1018. The 2026-11-13
     // refresh adds BoxSign signer verification methods (two unions, their
     // variants and type enums) and invite auto roll-in: → 1029. The 2026-12-14
-    // refresh adds the v2026.0 AI Sessions API (2 structs, 3 enums): → 1034.
-    assert_eq!(lowering.program.decls.len(), 1034);
+    // refresh adds the v2026.0 AI Sessions API (2 structs, 3 enums): → 1034. Splitting
+    // the file permissions out of `SharedLinkPermissions` (1 struct): → 1035.
+    assert_eq!(lowering.program.decls.len(), 1035);
     let stats = &lowering.stats;
     assert_eq!(
         (stats.structs, stats.unions, stats.discriminated_unions),
-        (694, 43, 31)
+        (695, 43, 31)
     );
     assert_eq!((stats.enums, stats.aliases), (293, 4));
     assert_eq!(stats.synthesized, 540);
@@ -152,7 +153,9 @@ fn the_full_real_spec_set_ingests() {
     // sole-owned, 10 shared, no new orphans. The 2026-11-13 refresh adds 11: 8
     // sole-owned, 3 shared, no new orphans. The 2026-12-14 refresh (AI
     // Sessions) adds 5, raising the sole-owned count by 4; no new orphans.
-    assert_eq!((sole, orphan), (790, 36));
+    // Split from the file permissions, `SharedLinkPermissions` belongs to
+    // enterprise configurations alone: one more sole-owned.
+    assert_eq!((sole, orphan), (791, 36));
 }
 
 /// Box's conditional reads (the "Ensure consistency" etag flow): exactly the
@@ -304,9 +307,10 @@ fn synthesized_names_are_not_collision_suffixed() {
 /// The one namesake the engine can't keep apart by itself: a component Box
 /// names the same as a type already synthesized from another API version. The
 /// synthesized name is published and the component's name is Box's, so a person
-/// has to choose. Pinned so a refresh that adds one fails here.
+/// has to choose: rename the synthesized type in `names.lock`, which is a
+/// breaking change. A refresh that adds one fails here.
 #[test]
-fn components_sharing_a_synthesized_name_across_versions_are_known() {
+fn no_component_shares_a_synthesized_name_across_versions() {
     let set = SpecSet::load(&[
         fixture("openapi.json"),
         fixture("openapi-v2025.0.json"),
@@ -329,8 +333,8 @@ fn components_sharing_a_synthesized_name_across_versions_are_known() {
             }
         }
     }
-    // A file's link permissions (2024.0, inline) and the enterprise
-    // shared-link settings (2025.0 component) are unrelated, but have shipped
-    // as one type; splitting them is a breaking change.
-    assert_eq!(shared, ["SharedLinkPermissions"]);
+    // Until 0.15.0 a file's link permissions (2024.0, inline) and the
+    // enterprise shared-link settings (2025.0 component) shipped as one
+    // `SharedLinkPermissions`; the former is now `FileSharedLinkPermissions`.
+    assert!(shared.is_empty(), "{shared:?}");
 }

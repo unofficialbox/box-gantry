@@ -1016,9 +1016,10 @@ fn the_real_spec_lowers_to_apex_classes() {
     // refresh (Shuttle, Document Split, shared-link one-time passcodes), the
     // spec lowers to 1018 decls − 4 aliases = 1014 classes; the 2026-11-13
     // refresh (BoxSign signer verification methods, invite auto roll-in) adds
-    // 11 more decls: 1025; the 2026-12-14 refresh (AI Sessions) adds 5: 1030.
+    // 11 more decls: 1025; the 2026-12-14 refresh (AI Sessions) adds 5: 1030;
+    // splitting `FileSharedLinkPermissions` out of `SharedLinkPermissions`: 1031.
     // Pinned so the count only moves deliberately with the spec (VR-6 lineage).
-    assert_eq!(files.len(), 1030, "expected one class per non-alias decl");
+    assert_eq!(files.len(), 1031, "expected one class per non-alias decl");
 
     // Every class name obeys the platform identifier limit (TR-Apex.1) and
     // is globally unique (flat namespace), and every file carries the
@@ -1220,7 +1221,8 @@ fn the_generated_tree_is_a_deployable_sfdx_project() {
     // (legal hold filter field): 1129 + 90 + 1 + 5 = 1225; the 2026-11-13
     // refresh adds 11 (BoxSign verification methods): 1140 + 90 + 1 + 5 = 1236;
     // the 2026-12-14 refresh adds 5 model classes and the AI Sessions manager
-    // with its @isTest class: 1146 + 91 + 1 + 5 = 1243.
+    // with its @isTest class: 1146 + 91 + 1 + 5 = 1243;
+    // splitting `FileSharedLinkPermissions` out adds 1 model class: 1244.
     let classes: Vec<&str> = files
         .iter()
         .filter(|f| f.path.ends_with(".cls"))
@@ -1228,7 +1230,7 @@ fn the_generated_tree_is_a_deployable_sfdx_project() {
         .collect();
     assert_eq!(
         classes.len(),
-        1146 + 91 + 1 + 5,
+        1147 + 91 + 1 + 5,
         "models + managers + client + stubs + runtime + @isTest suite + BoxBuildInfo + wire-hook suite"
     );
     // The generated test suite ships with the deployable tree.
@@ -1323,9 +1325,9 @@ fn the_generated_tree_is_a_deployable_sfdx_project() {
         "endpoint + manager + top-index + guide docs"
     );
     // 7 base scaffolding (sfdx-project, scratch-def, .forceignore, package.xml,
-    // README, LICENSE, assets/banner.svg) + 4 Remote Site Settings + 1243
-    // classes + 1243 metas + 477 docs.
-    assert_eq!(files.len(), 7 + 4 + (1146 + 91 + 1 + 5) * 2 + 477);
+    // README, LICENSE, assets/banner.svg) + 4 Remote Site Settings + 1244
+    // classes + 1244 metas + 477 docs.
+    assert_eq!(files.len(), 7 + 4 + (1147 + 91 + 1 + 5) * 2 + 477);
 
     // Deterministic and path-sorted.
     let sorted: Vec<&String> = {

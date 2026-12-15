@@ -74,8 +74,11 @@ stage-by-stage overview; the crate layout under `crates/` mirrors it.
 2. Make your change; keep it focused and keep the gates green.
 3. Add or update tests — new generated shapes need a compile gate, and behavioral
    changes need a round-trip or behavioral test.
-4. Open the PR against `main`. Describe *what* and *why*.
-5. Address review feedback, keep CI green, and a maintainer will merge.
+4. If the change breaks the generated SDKs (`gantry diff` reports `BREAK`), add
+   an entry with upgrade steps to [`CHANGELOG.md`](./CHANGELOG.md) under the next
+   version. `scripts/release.sh` copies it into the release notes.
+5. Open the PR against `main`. Describe *what* and *why*.
+6. Address review feedback, keep CI green, and a maintainer will merge.
 
 ## Releasing
 
