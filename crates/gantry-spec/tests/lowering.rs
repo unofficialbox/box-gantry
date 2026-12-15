@@ -1253,3 +1253,154 @@ fn the_names_lock_is_part_of_the_fingerprint() {
     assert!(plain.names_lock.is_none() && locked.names_lock.is_some());
     assert_ne!(plain.fingerprint(), locked.fingerprint());
 }
+
+/// Load one document per `(version, paths, schemas)`, with an optional lock.
+fn load_versions(
+    tag: &str,
+    documents: &[(&str, serde_json::Value, serde_json::Value)],
+    lock: Option<&str>,
+) -> SpecSet {
+    let dir = ScratchDir::new(&format!("gantry-namesake-test-{tag}"));
+    let mut files = Vec::new();
+    for (version, paths, schemas) in documents {
+        let spec = serde_json::json!({
+            "openapi": "3.0.2",
+            "info": { "title": "Box Platform API", "version": version },
+            "paths": paths,
+            "components": { "schemas": schemas }
+        });
+        let file = dir.join(format!("{version}.json"));
+        std::fs::write(&file, spec.to_string()).unwrap();
+        files.push(file);
+    }
+    if let Some(lock) = lock {
+        std::fs::write(dir.join(gantry_spec::NAMES_LOCK_FILE), lock).unwrap();
+    }
+    SpecSet::load(&files).unwrap()
+}
+
+/// `GET /{tag}` with one inline `sort` enum.
+fn sorted_list(tag: &str, version_suffix: &str, values: &[&str]) -> serde_json::Value {
+    let path = format!("/{tag}");
+    serde_json::json!({ path: { "get": {
+        "operationId": format!("get_{tag}{version_suffix}"),
+        "x-box-tag": tag,
+        "parameters": [{ "name": "sort", "in": "query",
+            "schema": { "type": "string", "enum": values } }]
+    } } })
+}
+
+fn enum_values<'l>(lowering: &'l Lowering, name: &str) -> &'l [String] {
+    let ir::DeclKind::Enum(decl) = &find(&lowering.program, name).kind else {
+        panic!("{name} is an enum")
+    };
+    &decl.values
+}
+
+/// The AI Sessions refresh: `/search` and `/ai_sessions` both shorten to
+/// `GetSort`, and the version merge offered each the other's values.
+#[test]
+fn unrelated_synthesized_namesakes_stay_apart_across_versions() {
+    let none = serde_json::json!({});
+    let documents = [
+        (
+            "2024.0",
+            sorted_list("search", "", &["modified_at", "relevance"]),
+            none.clone(),
+        ),
+        (
+            "2026.0",
+            sorted_list("ai_sessions", "_v2026.0", &["created_at", "name"]),
+            none,
+        ),
+    ];
+    let lowering = gantry_spec::lower(&load_versions("apart", &documents, None)).unwrap();
+    assert_eq!(
+        enum_values(&lowering, "GetSort"),
+        ["modified_at", "relevance"]
+    );
+    assert_eq!(
+        enum_values(&lowering, "GetAiSessionsSort"),
+        ["created_at", "name"]
+    );
+
+    // The lock records the fuller name, and lowering with it is stable.
+    let lock = lowering.names.to_json();
+    let locked = gantry_spec::lower(&load_versions("relock", &documents, Some(&lock))).unwrap();
+    assert_eq!(locked.names, lowering.names);
+
+    // A name already published as merged stays merged: the lock wins.
+    let merged = lock.replace("GetAiSessionsSort", "GetSort");
+    let kept = gantry_spec::lower(&load_versions("kept", &documents, Some(&merged))).unwrap();
+    assert_eq!(
+        enum_values(&kept, "GetSort"),
+        ["modified_at", "relevance", "created_at", "name"]
+    );
+}
+
+/// What D-190 is for still merges: identical shapes, and one schema's field
+/// revised between versions.
+#[test]
+fn related_synthesized_namesakes_still_merge_across_versions() {
+    let widget = |values: &[&str]| {
+        serde_json::json!({ "Widget": { "type": "object", "properties": {
+            "status": { "type": "string", "enum": values }
+        } } })
+    };
+    let lowering = gantry_spec::lower(&load_versions(
+        "merge",
+        &[
+            (
+                "2024.0",
+                sorted_list("search", "", &["asc", "desc"]),
+                widget(&["on"]),
+            ),
+            (
+                "2026.0",
+                sorted_list("hubs", "_v2026.0", &["desc", "asc"]),
+                widget(&["on", "off"]),
+            ),
+        ],
+        None,
+    ))
+    .unwrap();
+    assert_eq!(enum_values(&lowering, "GetSort"), ["asc", "desc"]);
+    assert_eq!(enum_values(&lowering, "WidgetStatus"), ["on", "off"]);
+    assert_eq!(lowering.program.decls.len(), 3);
+}
+
+/// Splitting a nested type exposes its parent, which then has to split too
+/// rather than fail the merge.
+#[test]
+fn an_unrelated_parent_splits_with_its_nested_type() {
+    let paths = |tag: &str, suffix: &str, value: &str| {
+        let path = format!("/{tag}");
+        serde_json::json!({ path: { "get": {
+            "operationId": format!("get_{tag}{suffix}"),
+            "x-box-tag": tag,
+            "responses": { "200": { "description": "", "content": { "application/json": {
+                "schema": { "type": "object", "properties": {
+                    "state": { "type": "string", "enum": [value] }
+                } } } } } }
+        } } })
+    };
+    let none = serde_json::json!({});
+    let lowering = gantry_spec::lower(&load_versions(
+        "nested",
+        &[
+            ("2024.0", paths("search", "", "a"), none.clone()),
+            ("2026.0", paths("ai_sessions", "_v2026.0", "b"), none),
+        ],
+        None,
+    ))
+    .unwrap();
+    let mut names: Vec<&str> = lowering
+        .program
+        .decls
+        .iter()
+        .map(|d| d.name.as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names.len(), 4, "{names:?}");
+    assert!(names.contains(&"GetResponse") && names.contains(&"GetAiSessionsResponse"));
+}

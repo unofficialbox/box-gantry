@@ -1,6 +1,7 @@
 //! The vendored real Box specs must always ingest cleanly — the earliest
 //! form of the "generate the real spec" primary CI signal (VR-1.1 lineage).
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use gantry_spec::SpecSet;
@@ -298,4 +299,38 @@ fn synthesized_names_are_not_collision_suffixed() {
         })
         .collect();
     assert_eq!(suffixed, ["ClassificationTemplate2"]);
+}
+
+/// The one namesake the engine can't keep apart by itself: a component Box
+/// names the same as a type already synthesized from another API version. The
+/// synthesized name is published and the component's name is Box's, so a person
+/// has to choose. Pinned so a refresh that adds one fails here.
+#[test]
+fn components_sharing_a_synthesized_name_across_versions_are_known() {
+    let set = SpecSet::load(&[
+        fixture("openapi.json"),
+        fixture("openapi-v2025.0.json"),
+        fixture("openapi-v2026.0.json"),
+    ])
+    .unwrap();
+    let names: BTreeMap<String, BTreeMap<String, String>> =
+        serde_json::from_str(&gantry_spec::lower(&set).unwrap().names.to_json()).unwrap();
+    let mut shared: Vec<&str> = Vec::new();
+    for (version, entries) in &names {
+        for doc in set.documents.iter().filter(|d| d.api_version != *version) {
+            for component in doc.schemas.keys() {
+                let component = component.replace("--", "");
+                shared.extend(
+                    entries
+                        .values()
+                        .filter(|name| **name == component)
+                        .map(String::as_str),
+                );
+            }
+        }
+    }
+    // A file's link permissions (2024.0, inline) and the enterprise
+    // shared-link settings (2025.0 component) are unrelated, but have shipped
+    // as one type; splitting them is a breaking change.
+    assert_eq!(shared, ["SharedLinkPermissions"]);
 }

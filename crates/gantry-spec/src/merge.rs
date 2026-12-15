@@ -375,6 +375,19 @@ fn types_equivalent(
     }
 }
 
+/// Whether two declarations have the same structure, whatever their names.
+/// `group` maps each declaration to its merge group, as in the merge itself —
+/// but the pair's own shared group proves nothing here, since the caller is
+/// asking whether it *should* share one.
+pub(crate) fn same_shape(
+    x: ir::DeclId,
+    y: ir::DeclId,
+    decls: &[ir::Decl],
+    group: &[ir::DeclId],
+) -> bool {
+    shapes_equivalent(x, y, decls, group, &mut HashSet::new())
+}
+
 /// Structural equivalence of two declarations (see [`types_equivalent`]).
 fn decls_equivalent(
     x: ir::DeclId,
@@ -386,6 +399,17 @@ fn decls_equivalent(
     if group[x.0 as usize] == group[y.0 as usize] {
         return true;
     }
+    shapes_equivalent(x, y, decls, group, seen)
+}
+
+/// [`decls_equivalent`] without the shared-group shortcut for the pair itself.
+fn shapes_equivalent(
+    x: ir::DeclId,
+    y: ir::DeclId,
+    decls: &[ir::Decl],
+    group: &[ir::DeclId],
+    seen: &mut HashSet<(u32, u32)>,
+) -> bool {
     let key = (x.0.min(y.0), x.0.max(y.0));
     if !seen.insert(key) {
         // Already comparing this pair further up the stack: assume equivalent

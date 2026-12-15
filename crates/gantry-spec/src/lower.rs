@@ -106,17 +106,108 @@ pub fn lower_with_overrides(
     // With a names lock, lower twice. Which locations share a synthesized
     // declaration (D-127) depends only on shapes, never on names, so pass 1's
     // groups are pass 2's; pass 2 then mints each group under its locked name.
-    let first = lower_pass(set, overrides, &HashMap::new())?;
-    let Some(lock) = &set.names_lock else {
-        return finish(first);
-    };
-    let preferred = lock.preferred(&first.groups);
-    finish(lower_pass(set, overrides, &preferred)?)
+    let mut pass = lower_pass(set, overrides, &HashMap::new())?;
+    let mut preferred = HashMap::new();
+    if let Some(lock) = &set.names_lock {
+        preferred = lock.preferred(&pass.groups);
+        pass = lower_pass(set, overrides, &preferred)?;
+    }
+    // The version merge keys on names alone, so a synthesized name that lands
+    // on an unrelated type from an earlier version has to move first. Moving
+    // one can free its short name for a sibling or expose a parent, hence the
+    // loop; every round pins at least one more location, so it terminates.
+    loop {
+        let moved = unrelated_namesakes(&pass, overrides, &preferred);
+        if moved.is_empty() {
+            return finish(pass);
+        }
+        for (version, location, name) in moved {
+            preferred.entry(version).or_default().insert(location, name);
+        }
+        pass = lower_pass(set, overrides, &preferred)?;
+    }
+}
+
+/// Synthesized declarations that share a name with an unrelated type from an
+/// earlier API version, each with the fuller name it should take instead:
+/// `(API version, minting location, name)`.
+///
+/// Same-named types merge across versions (D-190) because Box's own schema
+/// names identify one type. A synthesized name carries no such promise:
+/// `/search` and `/ai_sessions` both derive `GetSort` for their `sort`
+/// parameter, and merging them offers each the other's values. So a
+/// synthesized type only merges with a namesake minted at the same location
+/// (the same type, revised) or with the same shape (nothing to mix up).
+///
+/// A name fixed by the names lock or an override always stands: it's public,
+/// or someone chose it.
+fn unrelated_namesakes(
+    pass: &Pass,
+    overrides: &NameOverrides,
+    preferred: &HashMap<String, HashMap<String, String>>,
+) -> Vec<(String, String, String)> {
+    let mut by_name: HashMap<&str, Vec<ir::DeclId>> = HashMap::new();
+    let mut merge_group = Vec::with_capacity(pass.decls.len());
+    for (index, decl) in pass.decls.iter().enumerate() {
+        let id = ir::DeclId(u32::try_from(index).expect("decl count fits u32"));
+        let namesakes = by_name.entry(decl.name.as_str()).or_default();
+        namesakes.push(id);
+        merge_group.push(namesakes[0]);
+    }
+    let group_of: HashMap<ir::DeclId, &ShapeGroup> =
+        pass.groups.iter().map(|g| (g.decl, g)).collect();
+
+    let mut taken: HashSet<String> = by_name.keys().map(|n| n.to_string()).collect();
+    let mut moved = Vec::new();
+    for group in &pass.groups {
+        let location = &group.members[0];
+        let pinned = overrides.location(location).is_some()
+            || preferred
+                .get(&group.version)
+                .is_some_and(|names| names.contains_key(location));
+        if pinned {
+            continue;
+        }
+        let name = pass.decls[group.decl.0 as usize].name.as_str();
+        // Names are unique within a document and documents lower in order, so
+        // every smaller id under this name is from an earlier version.
+        let earlier: Vec<ir::DeclId> = by_name[name]
+            .iter()
+            .copied()
+            .filter(|id| id.0 < group.decl.0)
+            .collect();
+        let same_location = earlier.iter().any(|id| {
+            group_of
+                .get(id)
+                .is_some_and(|other| other.members.iter().any(|m| group.members.contains(m)))
+        });
+        if same_location
+            || earlier
+                .iter()
+                .all(|&id| crate::merge::same_shape(id, group.decl, &pass.decls, &merge_group))
+        {
+            continue;
+        }
+        let fuller = group
+            .fallbacks
+            .iter()
+            .map(|fallback| declared_name(fallback))
+            .find(|fallback| !taken.contains(fallback))
+            .unwrap_or_else(|| {
+                (2..)
+                    .map(|suffix| format!("{name}{suffix}"))
+                    .find(|numbered| !taken.contains(numbered))
+                    .expect("some numeral is free")
+            });
+        taken.insert(fuller.clone());
+        moved.push((group.version.clone(), location.clone(), fuller));
+    }
+    moved
 }
 
 /// One lowering pass's raw output, before the version merge.
 struct Pass {
-    arena: Vec<Option<ir::Decl>>,
+    decls: Vec<ir::Decl>,
     operations: Vec<ir::Operation>,
     stats: LoweringStats,
     synthesis_log: Vec<(String, String)>,
@@ -186,8 +277,12 @@ fn lower_pass(
             }
         }
     }
+    let decls = arena
+        .into_iter()
+        .map(|slot| slot.expect("every predeclared schema is filled by lower_document"))
+        .collect();
     Ok(Pass {
-        arena,
+        decls,
         operations,
         stats,
         synthesis_log,
@@ -199,17 +294,13 @@ fn lower_pass(
 /// Merge versions and count the final declarations.
 fn finish(pass: Pass) -> Result<Lowering, IngestError> {
     let Pass {
-        arena,
+        decls,
         operations,
         mut stats,
         synthesis_log,
         groups: _,
         names,
     } = pass;
-    let decls: Vec<ir::Decl> = arena
-        .into_iter()
-        .map(|slot| slot.expect("every predeclared schema is filled by lower_document"))
-        .collect();
     // Collapse the per-version schema modules into one `schemas` namespace,
     // merging same-named types across versions into one superset type (D-190).
     let program = crate::merge::merge_versioned_schemas(ir::Program { decls, operations })?;
@@ -402,7 +493,7 @@ impl<'a> DocLowerer<'a> {
         // documents name variants `User--Mini`; the separators collapse
         // to the base-document convention (`UserMini`). Colliding results
         // are caught by sema's duplicate-name check, loudly.
-        let normalized = gantry_ir::naming::pascal(&clean_name(name));
+        let normalized = declared_name(name);
         // The bare names `Request`/`Response` are reserved for the hand-written
         // runtime HTTP envelope types (`runtime::Request` / `runtime::Response`).
         // A synthesized or component declaration that claims one would shadow the
@@ -1013,6 +1104,12 @@ impl<'a> DocLowerer<'a> {
         self.groups.push(ShapeGroup {
             version: self.doc.api_version.clone(),
             members: vec![location.to_string()],
+            decl: id,
+            fallbacks: vec![
+                ancestor.collapsed.clone(),
+                ancestor.literal.clone(),
+                ancestor.qualified.clone(),
+            ],
         });
         self.names
             .versions
@@ -1163,11 +1260,18 @@ impl<'a> DocLowerer<'a> {
             }
             owner
         };
+        // The same seed with nothing shortened away, for a name that has to be
+        // unique across API versions too (see `unrelated_namesakes`).
+        let mut full_owner = pascal(base_id);
+        if let Some(v) = &variation {
+            full_owner.push_str(&pascal(v.as_str()));
+        }
 
-        let params = self.lower_params(&location, &owner, op)?;
+        let params = self.lower_params(&location, &owner, &full_owner, op)?;
         let path = self.lower_path(&location, path_key, &params)?;
-        let request = self.lower_request_body(&location, &owner, op, box_tag, method)?;
-        let response = self.lower_response(&location, &owner, op)?;
+        let request =
+            self.lower_request_body(&location, &owner, &full_owner, op, box_tag, method)?;
+        let response = self.lower_response(&location, &owner, &full_owner, op)?;
         let base_url = self.lower_base_url(&location, op)?;
         // A conditional read: the spec declares a `304 Not Modified` for an
         // `If-None-Match` header parameter. Its `…_if_modified` variant is
@@ -1246,6 +1350,7 @@ impl<'a> DocLowerer<'a> {
         &mut self,
         location: &str,
         owner: &str,
+        full_owner: &str,
         op: &'a RawOperation,
     ) -> Result<Vec<ir::Param>, IngestError> {
         let doc = self.doc;
@@ -1294,7 +1399,7 @@ impl<'a> DocLowerer<'a> {
                 &format!("{param_location}.schema"),
                 &parameter_seed,
                 &pascal(&clean_name(wire_name)),
-                &Lineage::root(owner).field(wire_name),
+                &Lineage::operation(owner, full_owner).field(wire_name),
                 schema,
             )?;
             if !resolved.required {
@@ -1387,6 +1492,7 @@ impl<'a> DocLowerer<'a> {
         &mut self,
         location: &str,
         owner: &str,
+        full_owner: &str,
         op: &'a RawOperation,
         box_tag: &str,
         method: &str,
@@ -1463,7 +1569,7 @@ impl<'a> DocLowerer<'a> {
                 &format!("{body_location}.content[{media_key:?}]"),
                 &body_seed,
                 owner,
-                &Lineage::root(&body_seed),
+                &Lineage::operation(&body_seed, &format!("{full_owner}Request")),
                 schema,
             )?,
             None => {
@@ -1488,6 +1594,7 @@ impl<'a> DocLowerer<'a> {
         &mut self,
         location: &str,
         owner: &str,
+        full_owner: &str,
         op: &'a RawOperation,
     ) -> Result<ir::ResponseShape, IngestError> {
         let mut codes: Vec<(&String, &crate::raw::RawResponse)> = op.responses.iter().collect();
@@ -1522,7 +1629,7 @@ impl<'a> DocLowerer<'a> {
                                 &format!("{response_location}.content[{media_key:?}]"),
                                 &format!("{owner}Response"),
                                 owner,
-                                &Lineage::root(&format!("{owner}Response")),
+                                &Lineage::operation(owner, full_owner).suffixed("Response"),
                                 schema,
                             )?,
                             None => {
@@ -2095,22 +2202,31 @@ fn method_name(short_tokens: &[String], keep_all_ids: bool, drop_trailing_id: bo
 }
 
 /// A schema position's full, never-reset lineage — the fallback `synthesize`
-/// tries when the short immediate-context name collides (D-127) — in two
+/// tries when the short immediate-context name collides (D-127) — in three
 /// spellings: `collapsed` folds [`synth_name`]'s duplicate-word seams like the
 /// short name does; `literal` keeps every seam, because the folded word can be
 /// the only thing distinguishing two fields (`Group.type` vs
-/// `Group.group_type`).
+/// `Group.group_type`); `qualified` starts from the whole operationId rather
+/// than the shortened seed, for a collision with another API version, where the
+/// dropped manager words are what differ (`GetSort` → `GetAiSessionsSort`).
 #[derive(Debug, Clone)]
 struct Lineage {
     collapsed: String,
     literal: String,
+    qualified: String,
 }
 
 impl Lineage {
     fn root(name: &str) -> Self {
+        Self::operation(name, name)
+    }
+
+    /// An operation's lineage: its shortened seed, and the unshortened one.
+    fn operation(short: &str, full: &str) -> Self {
         Self {
-            collapsed: name.to_string(),
-            literal: name.to_string(),
+            collapsed: short.to_string(),
+            literal: short.to_string(),
+            qualified: full.to_string(),
         }
     }
 
@@ -2118,6 +2234,7 @@ impl Lineage {
         Self {
             collapsed: synth_name(&self.collapsed, wire_name),
             literal: format!("{}{}", self.literal, pascal(&clean_name(wire_name))),
+            qualified: synth_name(&self.qualified, wire_name),
         }
     }
 
@@ -2125,6 +2242,7 @@ impl Lineage {
         Self {
             collapsed: format!("{}{suffix}", self.collapsed),
             literal: format!("{}{suffix}", self.literal),
+            qualified: format!("{}{suffix}", self.qualified),
         }
     }
 }
@@ -2137,6 +2255,12 @@ impl Lineage {
 /// generalized to whole words (`gantry_ir::naming::append_without_repeating`).
 fn synth_name(owner: &str, property: &str) -> String {
     gantry_ir::naming::append_without_repeating(owner, &pascal(&clean_name(property)))
+}
+
+/// The name a declaration is emitted under (FR-1.2) — what the version merge
+/// compares.
+fn declared_name(name: &str) -> String {
+    gantry_ir::naming::pascal(&clean_name(name))
 }
 
 /// PascalCase from snake/kebab case: `get_files_id` → `GetFilesId`.

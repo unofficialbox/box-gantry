@@ -19,6 +19,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
+use gantry_ir as ir;
+
 use crate::error::IngestError;
 
 /// API version → minting location → name.
@@ -33,6 +35,11 @@ pub struct NamesLock {
 pub(crate) struct ShapeGroup {
     pub(crate) version: String,
     pub(crate) members: Vec<String>,
+    /// The declaration the group resolved to.
+    pub(crate) decl: ir::DeclId,
+    /// Fuller names for the group, shortest first: what it falls back to when
+    /// its own name belongs to an unrelated type in an earlier version.
+    pub(crate) fallbacks: Vec<String>,
 }
 
 impl NamesLock {
