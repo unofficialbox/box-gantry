@@ -93,7 +93,7 @@
     "components.schemas.File.properties.shared_link.allOf.properties.access": "SharedLinkAccess",
     "components.schemas.File.properties.shared_link.allOf.properties.effective_permission": "SharedLinkEffectivePermission",
     "components.schemas.File.properties.shared_link.allOf.properties.one_time_passcode.allOf": "SharedLinkOneTimePasscode",
-    "components.schemas.File.properties.shared_link.allOf.properties.permissions": "SharedLinkPermissions",
+    "components.schemas.File.properties.shared_link.allOf.properties.permissions": "FileSharedLinkPermissions",
     "components.schemas.FileRequest.properties.status": "FileRequestStatus",
     "components.schemas.FileRequest.properties.type": "FileRequestType",
     "components.schemas.FileRequestCopyRequest.properties.folder": "FileRequestCopyRequestFolder",
